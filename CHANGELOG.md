@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- Windows: uninstalling finishes even when it has its own copy of Node (Windows won't delete a program while it runs, so the last of it goes a moment after).
+
 ## 1.2.0
 - **Windows Hello lock**: on Windows, usual can ask for your face, fingerprint or PIN before showing your details (Settings, or `usual lock on`), like Touch ID on a Mac.
 

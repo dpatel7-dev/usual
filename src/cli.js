@@ -278,10 +278,17 @@ async function uninstall() {
   const root = Store.home();
   let launcher = '';
   try { launcher = fs.readFileSync(path.join(root, 'launcher'), 'utf8').trim(); } catch { /* not from the installer */ }
-  fs.rmSync(path.join(root, 'app'), { recursive: true, force: true });
-  fs.rmSync(path.join(root, 'node'), { recursive: true, force: true });
+  gone(path.join(root, 'app'));
+  gone(path.join(root, 'node'));
   if (launcher && /usual(\.cmd)?$/.test(launcher)) fs.rmSync(launcher, { force: true });
   out(`  usual is uninstalled. ${dim(`Your details and usuals are still in ${root} (delete that folder to remove them too).`)}`);
 }
 
+
+/** Delete a folder. Windows won't delete a program while it runs (this app's own node.exe, when it has
+ *  one): whatever is left goes a moment after it has finished. */
+function gone(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true }); return; } catch (e) { if (process.platform !== 'win32') throw e; }
+  require('child_process').spawn('cmd', ['/d', '/c', `ping -n 3 127.0.0.1 >nul & rmdir /s /q "${dir}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
+}
 module.exports = { main, HELP, receipt, pickOrder };
