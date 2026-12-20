@@ -140,3 +140,13 @@ test('the terminal receipt and help', async () => {
   assert.ok(lines.join('').includes('Lo mein'));
   assert.ok(lines.join('').includes('$12.00'));
 });
+
+test('Windows, for real: Windows Hello answers (set up or not)', { skip: process.platform !== 'win32' && 'only on Windows' }, () => {
+  const saved = process.env.UNLOCK_FAKE;
+  delete process.env.UNLOCK_FAKE;
+  try {
+    const a = require('../src/unlock').available();
+    require('node:assert').strictEqual(typeof a.hello, 'boolean', `Windows answered (${a.state || 'no state'})`);
+    require('node:assert').strictEqual(require('../src/unlock').name(), 'Windows Hello');
+  } finally { if (saved !== undefined) process.env.UNLOCK_FAKE = saved; }
+});

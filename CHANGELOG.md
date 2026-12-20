@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.0
+- **Windows Hello lock**: on Windows, usual can ask for your face, fingerprint or PIN before showing your details (Settings, or `usual lock on`), like Touch ID on a Mac.
+
 ## 1.1.1
 - On Windows, opening a website or a file now always works, even when it has an `&` in it (most order links do).
 

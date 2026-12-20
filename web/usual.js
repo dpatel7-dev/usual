@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var C = JSON.parse(document.getElementById('config').textContent);
+  var LOCK = C.lock || (C.hello ? 'Windows Hello' : 'Touch ID');
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var main = $('#main');
@@ -56,8 +57,8 @@
   }
   function showLock(s) {
     $('#locked').hidden = false;
-    $('#lockNote').textContent = s && s.touch && !s.touch.touchId && s.touch.password ? 'This Mac has no Touch ID, so it asks for your Mac\'s password.' : '';
-    $('#unlockBtn').textContent = s && s.touch && !s.touch.touchId ? 'Unlock with your Mac password' : 'Unlock with Touch ID';
+    $('#lockNote').textContent = !C.hello && s && s.touch && !s.touch.touchId && s.touch.password ? 'This Mac has no Touch ID, so it asks for your Mac\'s password.' : '';
+    $('#unlockBtn').textContent = !C.hello && s && s.touch && !s.touch.touchId ? 'Unlock with your Mac password' : 'Unlock with ' + LOCK;
     S.d = null;
     main.innerHTML = '';
     closeSheet();
@@ -65,11 +66,11 @@
   $('#unlockBtn').addEventListener('click', function () {
     var b = this;
     b.disabled = true;
-    $('#lockWhy').textContent = 'Look for the box from macOS…';
+    $('#lockWhy').textContent = C.hello ? 'Look for the Windows Security box…' : 'Look for the box from macOS…';
     api('unlock').then(function (r) {
       b.disabled = false;
-      if (r.ok) { $('#lockWhy').textContent = "Your details stay hidden until your Mac checks it's you."; return load(); }
-      $('#lockWhy').textContent = r.why === 'cancelled' ? 'Cancelled. Try again when you\'re ready.' : r.why === 'not a Mac' || r.why === 'unavailable' ? "This computer can't check Touch ID. Turn the lock off in Terminal: usual lock off" : 'That didn\'t work (' + r.why + '). Try again.';
+      if (r.ok) { $('#lockWhy').textContent = "Your details stay hidden until your " + (C.hello ? 'PC' : 'Mac') + " checks it's you."; return load(); }
+      $('#lockWhy').textContent = r.why === 'cancelled' ? 'Cancelled. Try again when you\'re ready.' : r.why === 'not a Mac' || r.why === 'unavailable' ? "This computer can't check " + LOCK + ". Turn the lock off in Terminal: usual lock off" : 'That didn\'t work (' + r.why + '). Try again.';
     }).catch(function (e) { b.disabled = false; $('#lockWhy').textContent = e.message; });
   });
   $('#lockNow').addEventListener('click', function () { api('lock').then(function () { showLock(); }); });
@@ -239,7 +240,7 @@
       '<label class="f c2">Sales tax %<input type="number" id="tax" min="0" max="30" step="0.125" value="' + esc(d.settings.tax) + '"></label>' +
       '<label class="f c1">Money sign<input id="cur" value="' + esc(d.settings.currency) + '" maxlength="3"></label></div></section>' +
       '<section><h3>Reminders</h3><p class="note">A note in the corner of your screen, like "Friday pizza?", on the days you pick. They pop up while usual is running' + (C.mac ? ' (run <b>usual on</b> once in Terminal, and it always is)' : '') + '.</p>' + remind + '<p><button class="btn" data-act="remind-add">Add a reminder</button></p></section>' +
-      (C.mac ? '<section><h3>Touch ID lock</h3><div class="switch"><input type="checkbox" id="lockOn"' + (d.settings.lock ? ' checked' : '') + '><label for="lockOn"><b>Ask for Touch ID before showing anything</b><br><span class="note">On Macs without Touch ID it asks for your Mac\'s password. It\'s Apple\'s own check, so a photo can\'t fool it. It locks again after 15 quiet minutes.</span></label></div></section>' : '') +
+      (C.mac || C.hello ? '<section><h3>' + LOCK + ' lock</h3><div class="switch"><input type="checkbox" id="lockOn"' + (d.settings.lock ? ' checked' : '') + '><label for="lockOn"><b>Ask for ' + LOCK + ' before showing anything</b><br><span class="note">' + (C.hello ? 'Your face, fingerprint or PIN. It\'s Windows\' own check, so a photo can\'t fool it.' : 'On Macs without Touch ID it asks for your Mac\'s password. It\'s Apple\'s own check, so a photo can\'t fool it.') + ' It locks again after 15 quiet minutes.</span></label></div></section>' : '') +
       '<section><h3>Fill in checkout pages</h3><p class="note">Drag this button onto your bookmarks bar. On a restaurant\'s checkout page, click the bookmark: it fills in your name, phone, email and address (check them before you order). To drag it, <a href="' + esc(location.href) + '" target="_blank" rel="noopener">open usual in a normal browser window</a> and press ⌘⇧B to show the bookmarks bar.</p>' + (fill || '<p class="small">Save your details first.</p>') + '</section></div>';
   }
   function readMe() {

@@ -41,7 +41,7 @@ Then type `usual`. To open it from Spotlight (and get reminders), run once: `usu
 | Log it | **I ordered it** (type what you actually paid, if it was different) |
 | Order again | **History › Order again** |
 | Get a reminder | **You › Reminders**: "Friday pizza?" pops up on the days and time you pick |
-| Lock it | **You › Touch ID lock** (or `usual lock on`) |
+| Lock it | **You › Touch ID (or Windows Hello) lock** (or `usual lock on`) |
 | From Terminal | `usual order pizza` prints the receipt, what to say, and the order to paste; `usual list`, `usual history` |
 | Something doesn't work | `usual doctor` |
 

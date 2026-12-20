@@ -18,6 +18,8 @@ const dim = (s) => A.paint(s, { fg: '#8a909c' });
 const bad = (s) => A.paint(s, { fg: '#ff9a8a' });
 const bold = (s) => A.paint(s, { bold: true });
 const MAC = process.platform === 'darwin';
+const WIN = process.platform === 'win32';
+const LOCK = WIN ? 'Windows Hello' : 'Touch ID'; // the computer's own "is it you?" check
 
 const HELP = `
   usual: order the usual, without typing your details every time.
@@ -26,7 +28,7 @@ const HELP = `
   usual order [name]      a usual, ready to order: what to say on the phone, the order to paste
   usual list              your usuals              usual history     what you've ordered (and spent)
   usual on                set it up: ready at login (for reminders), and "usual" in Spotlight
-  usual lock on|off       ask for Touch ID (or your Mac's password) before showing anything
+  usual lock on|off       ask for Touch ID (Windows Hello on Windows) before showing anything
   usual doctor            check every part, if something doesn't work
   usual off · update · uninstall · help · --version
 `;
@@ -59,9 +61,9 @@ async function openWindow({ quiet = false } = {}) {
 /** The lock: when it's on, the terminal asks too. */
 async function mustUnlock(d, why = 'show your food orders') {
   if (!d.settings.lock) return;
-  const r = await require('./unlock').check(why);
+  const r = await require('./unlock').check(why, { app: 'usual' });
   if (r.ok) return;
-  if (r.why === 'not a Mac' || r.why === 'unavailable') return; // the lock is a Mac thing
+  if (r.why === 'not a Mac' || r.why === 'unavailable') return; // (this computer can't check: Touch ID on a Mac, Windows Hello on Windows)
   throw new Error(r.why === 'cancelled' ? 'usual is locked (you cancelled).' : `usual is locked (${r.why}).`);
 }
 
@@ -210,16 +212,16 @@ async function main(argv) {
     case 'lock': {
       const want = rest[0] === 'on' ? true : rest[0] === 'off' ? false : null;
       const d = Store.load();
-      if (want === null) { out(`  The Touch ID lock is ${d.settings.lock ? basil('on') : dim('off')}. ${dim('Change it: usual lock on   or   usual lock off')}`); return; }
+      if (want === null) { out(`  The ${LOCK} lock is ${d.settings.lock ? basil('on') : dim('off')}. ${dim('Change it: usual lock on   or   usual lock off')}`); return; }
       if (want === d.settings.lock) { out(`  It's already ${want ? 'on' : 'off'}.`); return; }
-      if (!MAC && want) throw new Error('The Touch ID lock is for Macs.');
-      if (MAC) {
-        const r = await require('./unlock').check(want ? 'turn on the Touch ID lock' : 'turn off the Touch ID lock');
-        if (!r.ok) throw new Error(r.why === 'cancelled' ? 'Nothing changed (you cancelled).' : `Nothing changed (${r.why}).`);
+      if (!MAC && !WIN && want) throw new Error('The lock is for Macs (Touch ID) and Windows (Windows Hello).');
+      if (MAC || WIN) {
+        const r = await require('./unlock').check(want ? `turn on the ${LOCK} lock` : `turn off the ${LOCK} lock`, { app: 'usual' });
+        if (!r.ok) throw new Error(r.why === 'cancelled' ? 'Nothing changed (you cancelled).' : r.why === 'unavailable' && WIN ? "Nothing changed: Windows Hello isn't set up on this PC (Settings › Accounts › Sign-in options)." : `Nothing changed (${r.why}).`);
       }
       d.settings.lock = want;
       Store.save(d);
-      out(`  ${basil('✓')} The Touch ID lock is ${want ? 'on: usual asks it\'s you before showing anything' : 'off'}.`);
+      out(`  ${basil('✓')} The ${LOCK} lock is ${want ? 'on: usual asks it\'s you before showing anything' : 'off'}.`);
       return;
     }
     case 'doctor': case 'check': return doctor();
@@ -241,6 +243,11 @@ async function doctor() {
   try { fs.accessSync(path.join(Store.home(), 'data.json'), fs.constants.R_OK | fs.constants.W_OK); yes('Your details file can be read and saved.'); } catch { if (fs.existsSync(path.join(Store.home(), 'data.json'))) no("usual can't save to its file.", path.join(Store.home(), 'data.json')); }
   const r = await running();
   if (r) yes(`usual is running (port ${r.port}).`); else out(`  ${dim('·')} usual isn't running right now. ${dim('That\'s fine: it starts when you open it.')}`);
+  if (WIN) {
+    const t = require('./unlock').available();
+    if (d.settings.lock) { if (t.hello) yes('The lock is on, and Windows Hello can check it\'s you.'); else no("The lock is on, but Windows Hello isn't set up on this PC.", 'Set it up in Settings › Accounts › Sign-in options, or turn the lock off: usual lock off'); }
+    else out(`  ${dim('·')} The Windows Hello lock is off. ${dim(t.hello ? 'This PC has Windows Hello: usual lock on' : '')}`);
+  }
   if (MAC) {
     const st = require('./mac').agentState();
     if (st.installed) yes('It starts at login (for reminders).'); else out(`  ${dim('·')} It doesn't start at login, so reminders only pop up while it's open. ${dim('Change that: usual on')}`);

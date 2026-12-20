@@ -13,6 +13,7 @@ const path = require('path');
 const Store = require('./store');
 const Local = require('./local');
 const Unlock = require('./unlock');
+const LOCK = Unlock.name(); // Touch ID on a Mac, Windows Hello on Windows
 const pkg = require('../package.json');
 
 const WEB = path.join(__dirname, '..', 'web');
@@ -43,7 +44,7 @@ async function start({ port, log = (s) => process.stdout.write(`${new Date().toL
     try {
       server = await Local.serve({
         port: p, secret: sec, web: WEB, header: 'x-usual',
-        config: () => ({ version: pkg.version, mac: process.platform === 'darwin' }),
+        config: () => ({ version: pkg.version, mac: process.platform === 'darwin', hello: process.platform === 'win32', lock: LOCK }),
         api: (what, body) => api(what, body || {}),
       });
       break;
@@ -63,7 +64,7 @@ async function start({ port, log = (s) => process.stdout.write(`${new Date().toL
     if (what === 'status') return { locked: locked(d), lock: d.settings.lock, version: pkg.version, touch: d.settings.lock ? canTouch() : null };
     if (what === 'unlock') {
       if (!locked(d)) return { ok: true };
-      const r = await Unlock.check('open your food orders');
+      const r = await Unlock.check('open your food orders', { app: 'usual' });
       if (r.ok) until = Date.now() + IDLE;
       return { ok: r.ok, why: r.why, how: r.how };
     }
@@ -124,8 +125,8 @@ async function start({ port, log = (s) => process.stdout.write(`${new Date().toL
         if (Array.isArray(b.remind)) s.remind = b.remind.slice(0, 10).map((r) => ({ id: r.id || Store.id(), days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((x) => x >= 0 && x <= 6), time: /^\d{1,2}:\d{2}$/.test(r.time) ? r.time : '18:00', order: String(r.order || '') })).filter((r) => r.days.length);
         if (typeof b.lock === 'boolean' && b.lock !== s.lock) {
           // turning the lock on or off: check it's you first (so the lock can't lock you out, or be switched off by someone else)
-          const r = await Unlock.check(b.lock ? 'turn on the Touch ID lock' : 'turn off the Touch ID lock');
-          if (!r.ok) throw oops(r.why === 'cancelled' ? 'Nothing changed (you cancelled).' : r.why === 'unavailable' || r.why === 'not a Mac' ? "This Mac can't check Touch ID or a password here, so the lock can't be used." : `macOS said no (${r.why}).`);
+          const r = await Unlock.check(b.lock ? `turn on the ${LOCK} lock` : `turn off the ${LOCK} lock`, { app: 'usual' });
+          if (!r.ok) throw oops(r.why === 'cancelled' ? 'Nothing changed (you cancelled).' : r.why === 'unavailable' || r.why === 'not a Mac' ? (process.platform === 'win32' ? "Windows Hello isn't set up on this PC (Settings › Accounts › Sign-in options), so the lock can't be used." : "This Mac can't check Touch ID or a password here, so the lock can't be used.") : `${process.platform === 'win32' ? 'Windows' : 'macOS'} said no (${r.why}).`);
           s.lock = b.lock;
           until = Date.now() + IDLE;
         }
